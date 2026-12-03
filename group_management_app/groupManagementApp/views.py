@@ -30,23 +30,23 @@ def home(request):
         Task.objects.filter(project__in=projects, completed=False, due_date__gte=now)
         .order_by("due_date")[:10]
     )
-
+    # gets all the tasks assigned to the user who is currently logged in
     assigned_tasks = (
         Task.objects.filter(assignees=request.user)
         .select_related("project")
         .order_by("due_date")
     )
-
+    # gets today's date
     today = timezone.localdate()
-
+    # reads the requested year and month from the URL, but the calendar will default to the current month
     try:
         year = int(request.GET.get("year", today.year))
         month = int(request.GET.get("month", today.month))
-
+        # checks if the month is valid
         if month < 1 or month > 12:
             raise ValueError
         selected_month = date(year, month, 1)
-
+    # if the URL has invalid date values, return to the current month
     except ValueError:
         selected_month = today.replace(day=1)
 
@@ -69,7 +69,8 @@ def home(request):
             projects_by_date[project_date] = []
 
         projects_by_date[project_date].append(project)
-
+    # generates the calendar grids of the selected month
+    # 7 days for each week and also includes days from neighboring months
     calendar_weeks = []
 
     for week_dates in py_calendar.Calendar(firstweekday=0).monthdatescalendar(
@@ -86,7 +87,7 @@ def home(request):
             })
         
         calendar_weeks.append(week)
-
+    # calculate the previous and next months for the calendar navigation links.
     previous_month = (selected_month - timedelta(days=1)).replace(day=1)
     next_month = (selected_month + timedelta(days=32)).replace(day=1)
 
