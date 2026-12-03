@@ -71,10 +71,146 @@
   .project-tasks li span:last-child { white-space: nowrap; }
   .dots { margin: 8px 0 0; text-align: center; font-size: 28px; letter-spacing: 6px; line-height: 1; }
   .empty { color: var(--muted); font-size: 18px; }
+
+  /* ---------- Calendar ---------- */
+  .calendar-section {
+    margin-bottom: 40px;
+  }
+
+  .calendar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .calendar-navigation {
+    display: flex;
+    gap: 10px;
+}
+
+.calendar-navigation a {
+    text-decoration: none;
+    color: var(--ink);
+    background: white;
+    padding: 8px 14px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.calendar-navigation a:hover {
+    background: #e9eee9;
+    transform: translateY(-2px);
+}
+
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    background: white;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.calendar-weekday {
+    padding: 12px 4px;
+    text-align: center;
+    font-weight: 600;
+    background: #e9eee9;
+}
+
+.calendar-day {
+    min-height: 120px;
+    padding: 8px;
+    border: 1px solid #e5e5e5;
+    overflow-wrap: anywhere;
+}
+
+.day-number {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
+.other-month {
+    background: #f5f5f5;
+    color: #aaa;
+}
+
+.calendar-task {
+    display: block;
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    border-radius: 5px;
+    background: #dcece2;
+    color: #24543a;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.calendar-project {
+    display: block;
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    border-radius: 5px;
+    background: #f8e3d9;
+    color: #85452e;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.calendar-task,
+.calendar-project {
+    line-height: 1.4;
+    transition: filter 0.2s ease;
+}
+
+.calendar-task:hover,
+.calendar-project:hover {
+    filter: brightness(0.94);
+    text-decoration: underline;
+}
+
+.calendar-task:nth-of-type(2) {
+    background: #e8def3;
+    color: #563875;
+}
+
+.calendar-task:nth-of-type(3) {
+    background: #f8e3d9;
+    color: #85452e;
+}
+
+.calendar-task.completed {
+    text-decoration: line-through;
+    opacity: 0.65;
+}
+
+@media (max-width: 700px) {
+    .calendar-day {
+        min-height: 85px;
+        padding: 4px;
+    }
+
+    .calendar-task {
+        font-size: 10px;
+        padding: 3px;
+    }
+
+    .day-number {
+        font-size: 12px;
+    }
+}
+
+
 </style>
 {% endblock extra_head %}
 
 {% block content %}
+
   <h2 class="section-title">Closest Tasks</h2>
   <div class="scroll-row">
     {% for task in closest_tasks %}
@@ -115,4 +251,62 @@
       <p class="empty">No projects yet.</p>
     {% endfor %}
   </div>
+
+  <section class="calendar-section">
+    <div class="calendar-header">
+      <h2 class="section-title">
+        {{ selected_month|date:"F Y" }}
+      </h2>
+
+      <div class="calendar-navigation">
+        <a href="?year={{ previous_month.year }}&month={{ previous_month.month }}">
+          &lt; Previous
+        </a>
+
+        <a href="{% url 'home' %}">
+          Today
+        </a>
+
+        <a href="?year={{ next_month.year }}&month={{ next_month.month }}">
+          Next &gt;
+        </a>
+      </div>
+    </div>
+
+    <div class="calendar-grid">
+      <div class="calendar-weekday">Mon</div>
+      <div class="calendar-weekday">Tue</div>
+      <div class="calendar-weekday">Wed</div>
+      <div class="calendar-weekday">Thu</div>
+      <div class="calendar-weekday">Fri</div>
+      <div class="calendar-weekday">Sat</div>
+      <div class="calendar-weekday">Sun</div>
+      {% for week in calendar_weeks %}
+        {% for day in week %}
+          <div class="calendar-day {% if not day.in_month %}other-month{% endif %}">
+            <span class="day-number">{{ day.date.day }}</span>
+
+            {% for task in day.tasks %}
+              <a
+                class="calendar-task {% if task.completed %}completed{% endif %}"
+                href="{% url 'project_view' task.project_id %}"
+                title="{{ task.title }}"
+              >
+                {{ task.title }}
+              </a>
+            {% endfor %}
+            {% for project in day.projects %}
+              <a
+                class="calendar-project"
+                href="{% url 'project_view' project.id %}"
+                title="Project deadline: {{ project.title }}"
+              >
+                {{ project.title }} (Project)
+              </a>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      {% endfor %}
+    </div>
+  </section>
 {% endblock content %}

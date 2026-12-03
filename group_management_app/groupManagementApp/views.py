@@ -8,6 +8,8 @@ from .forms import ProjectForm, TaskForm
 from .models import Project, Task
 from .forms import CustomUserCreationForm
 from django.utils import timezone
+import calendar as py_calendar
+from datetime import date, timedelta
 
 
 @login_required
@@ -28,9 +30,76 @@ def home(request):
         Task.objects.filter(project__in=projects, completed=False, due_date__gte=now)
         .order_by("due_date")[:10]
     )
+    # gets all the tasks assigned to the user who is currently logged in
+    assigned_tasks = (
+        Task.objects.filter(assignees=request.user)
+        .select_related("project")
+        .order_by("due_date")
+    )
+    # gets today's date
+    today = timezone.localdate()
+    # reads the requested year and month from the URL, but the calendar will default to the current month
+    try:
+        year = int(request.GET.get("year", today.year))
+        month = int(request.GET.get("month", today.month))
+        # checks if the month is valid
+        if month < 1 or month > 12:
+            raise ValueError
+        selected_month = date(year, month, 1)
+    # if the URL has invalid date values, return to the current month
+    except ValueError:
+        selected_month = today.replace(day=1)
+
+    tasks_by_date = {}
+
+    for task in assigned_tasks:
+        task_date = timezone.localtime(task.due_date).date()
+
+        if task_date not in tasks_by_date:
+            tasks_by_date[task_date] = []
+
+        tasks_by_date[task_date].append(task)
+
+    projects_by_date = {}
+
+    for project in projects:
+        project_date = timezone.localtime(project.due_date).date()
+
+        if project_date not in projects_by_date:
+            projects_by_date[project_date] = []
+
+        projects_by_date[project_date].append(project)
+    # generates the calendar grids of the selected month
+    # 7 days for each week and also includes days from neighboring months
+    calendar_weeks = []
+
+    for week_dates in py_calendar.Calendar(firstweekday=0).monthdatescalendar(
+        selected_month.year, selected_month.month
+    ):
+        week = []
+
+        for day in week_dates:
+            week.append({
+                "date": day,
+                "in_month": day.month == selected_month.month,
+                "tasks": tasks_by_date.get(day, []),
+                "projects": projects_by_date.get(day, []),
+            })
+        
+        calendar_weeks.append(week)
+    # calculate the previous and next months for the calendar navigation links.
+    previous_month = (selected_month - timedelta(days=1)).replace(day=1)
+    next_month = (selected_month + timedelta(days=32)).replace(day=1)
+
+
     return render(request, "home/home.html", {
         "closest_projects": closest_projects,
         "closest_tasks": closest_tasks,
+        "assigned_tasks": assigned_tasks,
+        "calendar_weeks": calendar_weeks,
+        "selected_month": selected_month,
+        "previous_month": previous_month,
+        "next_month": next_month,
     })
 
 def dashboard(request):
