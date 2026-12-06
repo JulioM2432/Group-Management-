@@ -93,7 +93,7 @@
         <p class="project-meta">
           Owner - {% firstof project.owner.first_name project.owner.username %}
         </p>
-        <p class="project-meta">
+        <p class="project-meta">    
           Contributors -
           {% for c in project.contributors.all|slice:":2" %}{{ c.username }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if project.contributors.count > 2 %}, ...{% endif %}
         </p>

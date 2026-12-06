@@ -8,6 +8,7 @@ urlpatterns = [
     path('home/', views.home, name='home'),
     path('', views.dashboard, name='dashboard'),
     path('sign_up/', views.sign_up, name='sign_up'),
+    path('createGroup/', views.create_group, name='createGroup'),
     path('projects/', views.projects, name='projects'),
     path('projects/add_project', views.add_project, name='add_project'),
     path('projects/<int:project_id>', views.project_view, name='project_view'),

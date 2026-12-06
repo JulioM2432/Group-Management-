@@ -122,11 +122,11 @@
       <details class="gp-dropdown">
         <summary>Group</summary>
           <div class="gp-menu gp-menu-left">
-            <a href="#">Create Group</a>
+            <a href="{% url 'createGroup' %}">Create Group</a>
           </div>
       </details>
 
-      <span class="gp-spacer"></span>
+      <span class="gp-spacer"></span>   
 
       {% if user.is_authenticated %}
         <details class="gp-dropdown">

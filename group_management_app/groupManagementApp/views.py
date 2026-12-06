@@ -5,7 +5,7 @@ from django.db.models import Prefetch, Q
 from django.contrib.auth import login
 
 from .forms import ProjectForm, TaskForm
-from .models import Project, Task
+from .models import Project, Task, Profile
 from .forms import CustomUserCreationForm
 from django.utils import timezone
 
@@ -93,3 +93,7 @@ def add_task(request, project_id):
         form.save_m2m() # Saves Assigneees (ManyToManyField)
         return redirect("project_view", project_id=project.pk)
     return render(request, "project/tasks/add_task.html", {"form": form, "project": project})
+
+@login_required
+def create_group(request):
+    pass
