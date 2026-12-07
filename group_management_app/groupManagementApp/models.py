@@ -18,6 +18,7 @@ class Group(models.Model):
 
 class Project(models.Model):
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="owned_projects")
+    group = models.ForeignKey("Group", null=True, blank=True, on_delete=models.SET_NULL, related_name="projects")
     contributors = models.ManyToManyField(User, related_name="projects", blank=True)
 
     title = models.CharField(max_length=200)

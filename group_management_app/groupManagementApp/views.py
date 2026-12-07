@@ -1,9 +1,9 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch, Q, Count
 from django.contrib.auth import login
 
-from .forms import ProjectForm, TaskForm, GroupForm
+from .forms import ProjectForm, TaskForm, GroupForm, InviteMembersForm
 from .models import Project, Task, Profile, Group
 from .forms import CustomUserCreationForm
 from django.utils import timezone
@@ -29,6 +29,7 @@ def home(request):
     )
     closest_tasks = (
         Task.objects.filter(project__in=projects, completed=False, due_date__gte=now)
+        .select_related("project__group")
         .order_by("due_date")[:10]
     )
     # gets all the tasks assigned to the user who is currently logged in
@@ -142,12 +143,17 @@ def sign_up(request):
 
 
 def user_projects(user):
-    return Project.objects.filter(Q(owner=user) | Q(contributors=user)).distinct()
+    return Project.objects.filter(
+        Q(owner=user)
+        | Q(contributors=user)
+        | Q(group__owner=user)
+        | Q(group__members=user)
+    ).distinct()
 
 
 @login_required
 def add_project(request):
-    form = ProjectForm(request.POST or None)
+    form = ProjectForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():
         project = form.save(commit=False)
         project.owner = request.user
@@ -183,4 +189,46 @@ def add_task(request, project_id):
         form.save_m2m() # Saves Assigneees (ManyToManyField)
         return redirect("project_view", project_id=project.pk)
     return render(request, "project/tasks/add_task.html", {"form": form, "project": project})
+
+@login_required
+def group_detail(request, group_id):
+    groups = Group.objects.filter(Q(owner=request.user) | Q(members=request.user)).distinct()
+    group = get_object_or_404(groups, pk=group_id)
+
+    group_projects = group.projects.annotate(
+        total_tasks=Count("tasks", distinct=True),
+        done_tasks=Count("tasks", filter=Q(tasks__completed=True), distinct=True),
+    ).order_by("due_date")
+
+    group_tasks = (
+        Task.objects.filter(project__group=group)
+        .select_related("project")
+        .order_by("due_date")
+    )
+
+    return render(request, "group/group_detail.html", {
+        "group": group,
+        "projects": group_projects,
+        "tasks": group_tasks,
+        "open_tasks": group_tasks.filter(completed=False).count(),
+        "done_count": group_tasks.filter(completed=True).count(),
+        "now": timezone.now(),
+    })
+
+
+@login_required
+@require_POST
+def invite_members(request, group_id):
+    groups = Group.objects.filter(Q(owner=request.user) | Q(members=request.user)).distinct()
+    group = get_object_or_404(groups, pk=group_id)
+
+    form = InviteMembersForm(request.POST)
+    if form.is_valid():
+        users = form.cleaned_data["invite_emails"]
+        group.members.add(*users)
+        return JsonResponse({"ok": True, "added": len(users)})
+    return JsonResponse(
+        {"ok": False, "errors": {field: list(errs) for field, errs in form.errors.items()}},
+        status=400,
+    )
 

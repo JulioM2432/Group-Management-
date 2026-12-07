@@ -21,6 +21,7 @@
 {% for task in tasks %}
   <p>
     {{ task.title }} (due {{ task.due_date|date:"M j, g:i A" }})
+    {% if task.assignees.all %}<small>Assigned to: {% for a in task.assignees.all %}{% firstof a.first_name a.username %}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}
     {% if task.completed %}✓{% endif %}
   </p>
   <p>

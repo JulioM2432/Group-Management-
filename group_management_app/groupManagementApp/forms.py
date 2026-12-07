@@ -84,19 +84,34 @@ class GroupForm(forms.ModelForm):
         group.members.add(owner, *self.cleaned_data["invite_emails"])
         return group
 
+class InviteMembersForm(forms.Form):
+    invite_emails = forms.CharField()
+
+    # reuse the same email lookup GroupForm uses
+    clean_invite_emails = GroupForm.clean_invite_emails
+
 class ProjectForm(forms.ModelForm):
     class Meta:
         model = Project
-        fields = ["title", "description", "due_date"]   # completed defaults to False
+        fields = ["title", "description", "due_date", "group"]
         widgets = {
             "title": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.TextInput(attrs={"class": "form-control"}),
             "due_date": forms.DateTimeInput(
-                attrs={"type": "datetime-local",
-                       "class": "form-control"},
+                attrs={"type": "datetime-local", "class": "form-control"},
                 format="%Y-%m-%dT%H:%M",
             ),
+            "group": forms.Select(attrs={"class": "form-control"}),
         }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["group"].required = False
+        self.fields["group"].empty_label = "No group"
+        if user is not None:
+            self.fields["group"].queryset = Group.objects.filter(
+                Q(owner=user) | Q(members=user)
+            ).distinct()
 
 class TaskForm(forms.ModelForm):
     class Meta:
@@ -115,11 +130,13 @@ class TaskForm(forms.ModelForm):
 
     def __init__(self, *args, project=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["assignees"].label_from_instance = lambda u: u.first_name or u.username
+        self.fields["assignees"].label_from_instance = lambda u: (
+            u.get_full_name() or u.first_name or u.username.split("@")[0]
+        )
         if project is not None:
-            # Filter for Project Members only
-            self.fields["assignees"].queryset = User.objects.filter(
-                # Is owner of project or project in user projects
-                Q(pk=project.owner_id) | Q(projects=project)
-            ).distinct()
-
+            ids = {project.owner_id}
+            ids.update(project.contributors.values_list("pk", flat=True))
+            if project.group_id:
+                ids.add(project.group.owner_id)
+                ids.update(project.group.members.values_list("pk", flat=True))
+            self.fields["assignees"].queryset = User.objects.filter(pk__in=ids)
