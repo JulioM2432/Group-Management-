@@ -3,6 +3,19 @@ from django.db import models
 
 User = settings.AUTH_USER_MODEL
 
+class Profile(models.Model):
+    bio = models.TextField(max_length=500, blank=True)
+
+class Group(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="owned_groups")
+    members = models.ManyToManyField(User, related_name="member_groups", blank=True)
+    name = models.CharField(max_length=100)
+    description = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
 class Project(models.Model):
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="owned_projects")
     contributors = models.ManyToManyField(User, related_name="projects", blank=True)

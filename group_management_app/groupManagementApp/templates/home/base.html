@@ -111,6 +111,43 @@
         cursor: pointer;
       }
       .gp-menu .gp-menu-btn:hover { background: var(--nav-bg); }
+
+      dialog.gp-modal {
+        width: min(440px, calc(100vw - 32px));
+        padding: 0;
+        border: 0;
+        border-radius: 16px;
+        background: #fff;
+        color: var(--ink);
+        font-family: "Inter", system-ui, sans-serif;
+        box-shadow: 0 24px 60px rgba(27, 46, 37, 0.25);
+      }
+      dialog.gp-modal::backdrop { background: rgba(27, 46, 37, 0.45); }
+      .gp-modal form { margin: 0; padding: 24px 24px 20px; }
+      .gp-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+      .gp-modal h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+      .gp-modal-head p { margin: 0; font-size: 13px; color: var(--muted); }
+      .gp-modal-x { border: 0; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 4px; }
+      .gp-modal label { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 600; }
+      .gp-modal input, .gp-modal textarea {
+        width: 100%; box-sizing: border-box; padding: 10px 12px;
+        border: 1px solid #dfe4e0; border-radius: 8px; background: #f7f9f7;
+        font: inherit; font-size: 13px; color: var(--ink);
+      }
+      .gp-modal textarea { min-height: 72px; resize: vertical; }
+      .gp-modal input:focus, .gp-modal textarea:focus { outline: 2px solid var(--green); outline-offset: 0; background: #fff; }
+      .gp-err { margin: 6px 0 0; font-size: 12px; color: #b42318; }
+      .gp-err:empty { display: none; }
+      .gp-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+      .gp-modal-actions button { padding: 9px 16px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+      .gp-btn-cancel { border: 1px solid #dfe4e0; background: #fff; color: var(--ink); }
+      .gp-btn-create { border: 1px solid var(--green); background: var(--green); color: #fff; }
+      .gp-btn-create:disabled { opacity: 0.6; cursor: default; }
+      .gp-toast {
+        position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+        padding: 12px 18px; border-radius: 10px; background: var(--ink); color: #fff;
+        font-size: 14px; z-index: 50;
+      }
     </style>
     {% block extra_head %}{% endblock extra_head %}
   </head>
@@ -122,7 +159,7 @@
       <details class="gp-dropdown">
         <summary>Group</summary>
           <div class="gp-menu gp-menu-left">
-            <a href="{% url 'createGroup' %}">Create Group</a>
+            <button type="button" class="gp-menu-btn" data-open-group>Create group</button>
           </div>
       </details>
 
@@ -147,7 +184,95 @@
     <main class="gp-main">
       {% block content %}{% endblock %}
     </main>
-    
+
+    {% if user.is_authenticated %}
+    <dialog class="gp-modal" id="group-dialog" aria-labelledby="group-title">
+      <form id="group-form" method="post" action="{% url 'createGroup' %}" novalidate>
+        {% csrf_token %}
+        <div class="gp-modal-head">
+          <div>
+            <h2 id="group-title">Create a group</h2>
+            <p>Bring your team together in one place.</p>
+          </div>
+          <button type="button" class="gp-modal-x" data-close-group aria-label="Close">&times;</button>
+        </div>
+
+        <p class="gp-err" data-err="__all__"></p>
+
+        <label for="group-name">Group name</label>
+        <input id="group-name" name="name" type="text" maxlength="100" placeholder="e.g. Design team">
+        <p class="gp-err" data-err="name"></p>
+
+        <label for="group-desc">Description (optional)</label>
+        <textarea id="group-desc" name="description" maxlength="500" placeholder="What will your group work on?"></textarea>
+        <p class="gp-err" data-err="description"></p>
+
+        <label for="group-invite">Invite members</label>
+        <input id="group-invite" name="invite_emails" type="text" placeholder="Enter email addresses">
+        <p class="gp-err" data-err="invite_emails"></p>
+
+        <div class="gp-modal-actions">
+          <button type="button" class="gp-btn-cancel" data-close-group>Cancel</button>
+          <button type="submit" class="gp-btn-create">Create group</button>
+        </div>
+      </form>
+    </dialog>
+    <div class="gp-toast" id="gp-toast" hidden>Group created</div>
+
+    <script>
+      (function () {
+        var dlg = document.getElementById("group-dialog");
+        var form = document.getElementById("group-form");
+        var toast = document.getElementById("gp-toast");
+        var submit = form.querySelector(".gp-btn-create");
+
+        function clearErrors() {
+          form.querySelectorAll("[data-err]").forEach(function (p) { p.textContent = ""; });
+        }
+
+        document.querySelectorAll("[data-open-group]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var menu = btn.closest("details");
+            if (menu) menu.removeAttribute("open");
+            dlg.showModal();
+            document.getElementById("group-name").focus();
+          });
+        });
+
+        dlg.querySelectorAll("[data-close-group]").forEach(function (btn) {
+          btn.addEventListener("click", function () { dlg.close(); });
+        });
+        dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+        dlg.addEventListener("close", function () { form.reset(); clearErrors(); });
+
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          clearErrors();
+          submit.disabled = true;
+          fetch(form.action, { method: "POST", body: new FormData(form) })
+            .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+            .then(function (res) {
+              if (res.ok) {
+                dlg.close();
+                toast.hidden = false;
+                setTimeout(function () { toast.hidden = true; }, 3000);
+              } else {
+                var errors = res.data.errors || {};
+                Object.keys(errors).forEach(function (field) {
+                  var p = form.querySelector('[data-err="' + field + '"]');
+                  if (p) p.textContent = errors[field].join(" ");
+                });
+              }
+            })
+            .catch(function () {
+              form.querySelector('[data-err="__all__"]').textContent = "Something went wrong. Try again.";
+            })
+            .finally(function () { submit.disabled = false; });
+        });
+      })();
+    </script>
+    {% endif %}
+
     <script>
       document.addEventListener("click", function (e) {
         document.querySelectorAll(".gp-dropdown[open]").forEach(function (d) {

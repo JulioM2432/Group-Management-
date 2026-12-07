@@ -1,15 +1,16 @@
 from django.shortcuts import render, redirect, get_object_or_404
-# from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.decorators import login_required
 from django.db.models import Prefetch, Q
 from django.contrib.auth import login
 
-from .forms import ProjectForm, TaskForm
+from .forms import ProjectForm, TaskForm, GroupForm
 from .models import Project, Task, Profile
 from .forms import CustomUserCreationForm
 from django.utils import timezone
 import calendar as py_calendar
 from datetime import date, timedelta
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
 
 
 @login_required
@@ -102,6 +103,18 @@ def home(request):
         "next_month": next_month,
     })
 
+@login_required
+@require_POST
+def create_group(request):
+    form = GroupForm(request.POST)
+    if form.is_valid():
+        group = form.create(owner=request.user)
+        return JsonResponse({"ok": True, "id": group.pk})
+    return JsonResponse(
+        {"ok": False, "errors": {field: list(errs) for field, errs in form.errors.items()}},
+        status=400,
+    )
+
 def dashboard(request):
     if request.user.is_authenticated:
         return redirect("home")
@@ -163,6 +176,3 @@ def add_task(request, project_id):
         return redirect("project_view", project_id=project.pk)
     return render(request, "project/tasks/add_task.html", {"form": form, "project": project})
 
-@login_required
-def create_group(request):
-    pass

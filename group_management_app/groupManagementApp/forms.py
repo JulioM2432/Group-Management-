@@ -1,8 +1,9 @@
-from .models import Project, Task
+from .models import Project, Task, Group
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.contrib.auth.forms import UserCreationForm, PasswordResetForm, SetPasswordForm
+import re
 
 User = get_user_model()
 
@@ -55,9 +56,33 @@ class CustomUserCreationForm(UserCreationForm):
             user.save()
         return user
 
-# class LoginForm(forms.Form):
-#     user_name = forms.CharField(label='Username: ', max_length=70)
-#     user_pass = forms.CharField(label="Password: ", max_length=70)
+class GroupForm(forms.ModelForm):
+    invite_emails = forms.CharField(required=False)
+
+    class Meta:
+        model = Group
+        fields = ["name", "description"]
+
+    def clean_invite_emails(self):
+        raw = self.cleaned_data.get("invite_emails", "")
+        emails = sorted({e.lower() for e in re.split(r"[,\s;]+", raw) if e})
+        users, missing = [], []
+        for email in emails:
+            user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+            if user:
+                users.append(user)
+            else:
+                missing.append(email)
+        if missing:
+            raise forms.ValidationError("No account found for: " + ", ".join(missing))
+        return users
+
+    def create(self, owner):
+        group = super().save(commit=False)
+        group.owner = owner
+        group.save()
+        group.members.add(owner, *self.cleaned_data["invite_emails"])
+        return group
 
 class ProjectForm(forms.ModelForm):
     class Meta:
