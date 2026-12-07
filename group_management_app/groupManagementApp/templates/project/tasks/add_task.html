@@ -1,28 +1,91 @@
 {% extends 'home/base.html' %}
 
+{# Fallback page for adding a task without JavaScript. The project page normally #}
+{# creates and edits tasks in a .gp-modal popup against the JSON endpoints.      #}
+
 {% block tab_title %}
-<title>Gproj - {{project.title}} - New Task</title>
+<title>Gproj - {{ project.title }} - New Task</title>
 {% endblock %}
 
+{% block extra_head %}
+<style>
+  .crumbs { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+  .crumbs a { color: var(--muted); text-decoration: none; }
+  .crumbs a:hover { text-decoration: underline; }
+  .crumbs strong { color: var(--ink); font-weight: 600; }
+  .crumbs span { margin: 0 8px; }
+
+  .page-head { margin: 0 0 22px; }
+  .page-head h1 { margin: 0; font-size: 36px; font-weight: 700; letter-spacing: -0.02em; }
+  .page-head p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+
+  .form-card {
+    max-width: 560px; padding: 30px 32px 26px;
+    background: #fff; border-radius: 20px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  }
+  .form-card .f { margin-bottom: 16px; }
+  .form-card label { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 600; }
+  .form-card .errorlist { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; color: #b42318; }
+  /* CheckboxSelectMultiple renders nested <div>s, one <label> per option */
+  .form-card .check-list label {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 0 4px; font-size: 13px; font-weight: 400;
+  }
+  .form-card input[type="checkbox"] { flex: none; margin: 0; accent-color: var(--green); }
+  .form-card .non-field {
+    margin: 0 0 16px; padding: 12px 14px; border-radius: 12px;
+    background: #fef3f2; font-size: 13px; color: #b42318;
+  }
+
+  .actions { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+  .save-btn {
+    padding: 11px 18px; border: 0; border-radius: 8px;
+    background: var(--green); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .save-btn:hover { background: #335a47; }
+  .cancel-link { font-size: 14px; color: var(--muted); text-decoration: none; }
+  .cancel-link:hover { text-decoration: underline; }
+</style>
+{% endblock extra_head %}
+
 {% block content %}
-<h1>Add Task to {{ project.title }}</h1>
-<form method="POST">
-  {% csrf_token %}
-  {% for field in form %}
-    <div class="mb-3">
-      <label class="form-label">{{ field.label }}:</label>
-      {{ field }}
-      {% for error in field.errors %}
-        <div class="text-danger">{{ error }}</div>
+  <div class="crumbs">
+    <a href="{% url 'projects' %}">Projects</a><span>&rsaquo;</span>
+    <a href="{% url 'project_view' project.id %}">{{ project.title }}</a><span>&rsaquo;</span>
+    <strong>New task</strong>
+  </div>
+
+  <div class="page-head">
+    <h1>Add task</h1>
+    <p>Adding to {{ project.title }}.</p>
+  </div>
+
+  <div class="form-card">
+    <form method="POST" novalidate>
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="non-field">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      {% for field in form %}
+        <div class="f">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {% if field.name == "assignees" %}
+            <div class="check-list">{{ field }}</div>
+          {% else %}
+            {{ field }}
+          {% endif %}
+          {% for error in field.errors %}
+            <div class="errorlist">{{ error }}</div>
+          {% endfor %}
+        </div>
       {% endfor %}
-    </div>
-  {% endfor %}
-  <button type="submit" class="btn btn-primary">Save Task</button>
-    <button type="button" id="return" class="btn btn-primary">Cancel</button>
-</form>
-<script>
-  document.getElementById('return').addEventListener('click', () => {{
-    window.location.href = "/projects/{{project.id}}";
-  }});
-</script>
-{% endblock %}
+
+      <div class="actions">
+        <button type="submit" class="save-btn">Save task</button>
+        <a href="{% url 'project_view' project.id %}" class="cancel-link">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock content %}

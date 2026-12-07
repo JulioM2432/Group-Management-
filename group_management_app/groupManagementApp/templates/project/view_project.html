@@ -1,60 +1,551 @@
 {% extends 'home/base.html' %}
 
 {% block tab_title %}
-<title>Gproj - {{project.title}}</title>
+<title>Gproj - {{ project.title }}</title>
 {% endblock %}
+
+{% block extra_head %}
+<style>
+  .crumbs { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+  .crumbs a { color: var(--muted); text-decoration: none; }
+  .crumbs a:hover { text-decoration: underline; }
+  .crumbs strong { color: var(--ink); font-weight: 600; }
+  .crumbs span { margin: 0 8px; }
+
+  .g-card { background: #fff; border-radius: 20px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06); }
+
+  .g-head { display: flex; align-items: center; gap: 22px; padding: 28px 32px; margin-bottom: 22px; }
+  .g-icon {
+    flex: none; display: flex; align-items: center; justify-content: center;
+    width: 66px; height: 66px; border-radius: 16px; background: #e3ede6; color: var(--green);
+  }
+  .g-title { flex: 1; min-width: 0; }
+  .g-title h1 { margin: 0; font-size: 36px; font-weight: 700; letter-spacing: -0.02em; }
+  .g-title .desc { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+  .g-title .sub { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+  .g-title .sub b { color: var(--ink); font-weight: 600; }
+  .g-title .sub a { color: var(--green); font-weight: 600; text-decoration: none; }
+  .g-title .sub a:hover { text-decoration: underline; }
+  .g-stats { display: flex; }
+  .g-stat { padding: 0 28px; text-align: center; }
+  .g-stat + .g-stat { border-left: 1px solid #dfe4e0; }
+  .g-stat b { display: block; font-size: 30px; font-weight: 600; color: var(--green); line-height: 1.1; }
+  .g-stat span { font-size: 13px; }
+
+  .g-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  .g-sec { padding: 24px 0 0; overflow: hidden; }
+  .g-sec-head { display: flex; align-items: flex-start; gap: 12px; padding: 0 26px 16px; }
+  .g-sec-head > div { flex: 1; min-width: 0; }
+  .g-sec-head h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; }
+  .g-sec-head p { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+  .count {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px;
+    background: #e3ede6; color: var(--green); font-size: 12px; font-weight: 600;
+  }
+
+  table.g-table { width: 100%; border-collapse: collapse; }
+  .g-table th { padding: 12px 26px; background: #f2f5f2; text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .g-table td { padding: 16px 26px; border-top: 1px solid #e8ece9; font-size: 14px; color: var(--muted); vertical-align: middle; }
+  .g-table td.t-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .g-table td.t-title .tdesc { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .g-table tr.is-done td.t-title { text-decoration: line-through; opacity: 0.6; }
+  .g-table td.t-actions { white-space: nowrap; text-align: right; }
+  .g-foot { padding: 16px 26px; border-top: 1px solid #e8ece9; font-size: 13px; color: var(--muted); }
+
+  .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eceeed; color: #4b5563; }
+  .pill.done { background: #e3ede6; color: var(--green); }
+  .pill.late { background: #fbe4e1; color: #a62e23; }
+
+  /* Small inline actions, shared by the task rows and the contributor list */
+  .mini {
+    padding: 6px 11px; border: 1px solid #dfe4e0; border-radius: 7px;
+    background: #fff; font: inherit; font-size: 12px; font-weight: 600;
+    color: var(--ink); cursor: pointer;
+  }
+  .mini:hover { background: #f2f5f2; }
+  .mini.danger { color: #a62e23; border-color: #f0d5d1; }
+  .mini.danger:hover { background: #fbe4e1; }
+  .mini + .mini { margin-left: 6px; }
+  .mini.check { padding: 6px 9px; line-height: 1; }
+
+  .sec-btn {
+    flex: none; padding: 9px 15px; border: 0; border-radius: 8px;
+    background: var(--green); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .sec-btn:hover { background: #335a47; }
+  .sec-btn.ghost { background: #fff; border: 1px solid #dfe4e0; color: var(--ink); }
+  .sec-btn.ghost:hover { background: #f2f5f2; }
+
+  .people { padding: 0 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+  .person {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+    background: #f7f9f7; border: 1px solid #e3e8e4; border-radius: 14px;
+  }
+  .person .who { flex: 1; min-width: 0; }
+  .person .who b { display: block; font-size: 14px; font-weight: 600; }
+  .person .who span { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .avatar {
+    flex: none; display: flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #e3ede6; color: var(--green); font-size: 13px; font-weight: 700;
+  }
+  .side-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 22px; }
+  .empty { padding: 20px 26px; margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* Form fields rendered from Django forms inside the dialogs */
+  .gp-modal .f { margin-top: 14px; }
+  .gp-modal .f > label { margin: 0 0 6px; }
+  .gp-modal .f input[type="text"],
+  .gp-modal .f input[type="datetime-local"],
+  .gp-modal .f select,
+  .gp-modal .f textarea { width: 100%; box-sizing: border-box; }
+  .gp-modal .f select {
+    padding: 10px 12px; border: 1px solid #dfe4e0; border-radius: 8px;
+    background: #f7f9f7; font: inherit; font-size: 13px; color: var(--ink);
+  }
+  /* CheckboxSelectMultiple renders nested <div>s, one <label> per option -
+     not a <ul>. The resets below undo base.html's .gp-modal input rule, which
+     is equally specific and would otherwise stretch each box full-width. */
+  .gp-modal .f .check-list { max-height: 160px; overflow-y: auto; }
+  .gp-modal .f .check-list label {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 0 4px; font-size: 13px; font-weight: 400;
+  }
+  .gp-modal .f input[type="checkbox"] {
+    width: auto; margin: 0; padding: 0; flex: none;
+    border: 0; border-radius: 0; background: none;
+    accent-color: var(--green);
+  }
+  .gp-modal .f .check-inline { display: flex; align-items: center; gap: 8px; }
+  .gp-modal .errorlist { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; color: #b42318; }
+
+  @media (max-width: 1000px) {
+    .g-grid { grid-template-columns: minmax(0, 1fr); }
+    .g-head { flex-wrap: wrap; }
+  }
+</style>
+{% endblock extra_head %}
 
 {% block content %}
-<h1>{{ project.title }}</h1>
-<p>{{ project.description }}</p>
-<p>Due: {{ project.due_date|date:"M j, Y g:i A" }}</p>
-<p>Owner: {% firstof project.owner.first_name project.owner.username %}</p>
-
-<h2>Contributors</h2>
-{% for member in contributors %}
-  <p>{% firstof member.first_name member.username %}: {{ member.email }}</p>
-{% empty %}
-  <p>No contributors yet.</p>
-{% endfor %}
-
-<h2>Tasks</h2>
-{% for task in tasks %}
-  <p>
-    {{ task.title }} (due {{ task.due_date|date:"M j, g:i A" }})
-    {% if task.assignees.all %}<small>Assigned to: {% for a in task.assignees.all %}{% firstof a.first_name a.username %}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}
-    {% if task.completed %}✓{% endif %}
-  </p>
-  <p>
-    {{ task.description }}
-  </p>
-{% empty %}
-  <p>No tasks yet.</p>
-{% endfor %}
-
-<button type="button" id="open-dialog" class="btn btn-primary">Add Task</button>
-<dialog class="dialog p-3" id="example-dialog">
-  <div class="dialog-head d-flex justify-content-between align-items-center">
-    <h2 class="dialog-title h5 mb-0">Dialog Title</h2>
-    <button type="button" class="btn-close" data-dialog-dismiss aria-label="Close"></button>
+  <div class="crumbs">
+    <a href="{% url 'projects' %}">Projects</a><span>&rsaquo;</span><strong>{{ project.title }}</strong>
   </div>
-  <div class="dialog-body py-3">
-    <p>Are You Sure?</p>
-  </div>
-  <div class="dialog-footer d-flex justify-content-between align-items-center">
-    <button type="button" class="btn btn-secondary" data-dialog-dismiss>Close</button>
-    <button type="button" id="add_task" class="btn btn-primary">Add Task</button>
-  </div>
-</dialog>
 
-<script>
-  const dialog = document.getElementById('example-dialog');
-  document.getElementById('open-dialog').addEventListener('click', () => dialog.showModal());
-  dialog.querySelectorAll('[data-dialog-dismiss]').forEach((btn) => {{
-    btn.addEventListener('click', () => dialog.close());
-  }});
-  document.getElementById('add_task').addEventListener('click', () => {{
-    window.location.href = "{{project.id}}/add_task";
-  }});
-</script>
+  <section class="g-card g-head">
+    <div class="g-icon" aria-hidden="true">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+    </div>
+    <div class="g-title">
+      <h1>{{ project.title }}</h1>
+      {% if project.description %}<p class="desc">{{ project.description }}</p>{% endif %}
+      <p class="sub">
+        Due <b>{{ project.due_date|date:"M j, Y g:i A" }}</b>
+        &middot; Owner <b>{% if project.owner == user %}You{% else %}{% firstof project.owner.first_name project.owner.username %}{% endif %}</b>
+        {% if project.group %}
+          &middot; Group <a href="{% url 'group_detail' project.group.id %}">{{ project.group.name }}</a>
+        {% endif %}
+        {% if project.completed %}&middot; <span class="pill done">Completed</span>{% endif %}
+      </p>
+    </div>
+    <div class="g-stats">
+      <div class="g-stat"><b>{{ open_tasks }}</b><span>Open task{{ open_tasks|pluralize }}</span></div>
+      <div class="g-stat"><b>{{ contributors|length }}</b><span>Contributor{{ contributors|length|pluralize }}</span></div>
+    </div>
+    <button type="button" class="sec-btn" data-open="project-dialog">Edit project</button>
+  </section>
 
-{% endblock %}
+  <div class="g-grid">
+    <section class="g-card g-sec">
+      <div class="g-sec-head">
+        <div>
+          <h2>Tasks <span class="count">{{ tasks|length }}</span></h2>
+          <p>Everything that has to happen for this project.</p>
+        </div>
+        <button type="button" class="sec-btn" data-open="task-dialog" data-task-new>Add task</button>
+      </div>
+
+      {% if tasks %}
+        <table class="g-table">
+          <thead>
+            <tr><th>Task</th><th>Assignees</th><th>Due</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for task in tasks %}
+              <tr {% if task.completed %}class="is-done"{% endif %}>
+                <td class="t-title">
+                  {{ task.title }}
+                  {% if task.description %}<span class="tdesc">{{ task.description }}</span>{% endif %}
+                </td>
+                <td>
+                  {% for a in task.assignees.all %}{% firstof a.first_name a.username %}{% if not forloop.last %}, {% endif %}{% empty %}&mdash;{% endfor %}
+                </td>
+                <td>{{ task.due_date|date:"M j, g:i A" }}</td>
+                <td>
+                  {% if task.completed %}<span class="pill done">Done</span>
+                  {% elif task.due_date < now %}<span class="pill late">Overdue</span>
+                  {% else %}<span class="pill">To do</span>{% endif %}
+                </td>
+                <td class="t-actions">
+                  <button type="button" class="mini check"
+                          data-toggle-task="{% url 'toggle_task' task.id %}"
+                          title="{% if task.completed %}Mark as not done{% else %}Mark as done{% endif %}"
+                          aria-label="{% if task.completed %}Mark as not done{% else %}Mark as done{% endif %}">
+                    {% if task.completed %}&#8634;{% else %}&#10003;{% endif %}
+                  </button>
+                  <button type="button" class="mini"
+                          data-open="task-dialog"
+                          data-task-edit="{% url 'edit_task' task.id %}"
+                          data-title="{{ task.title }}"
+                          data-desc="{{ task.description }}"
+                          data-due="{{ task.due_date|date:'Y-m-d\TH:i' }}"
+                          data-assignees="{% for a in task.assignees.all %}{{ a.pk }}{% if not forloop.last %},{% endif %}{% endfor %}">Edit</button>
+                  <button type="button" class="mini danger"
+                          data-delete-task="{% url 'delete_task' task.id %}"
+                          data-task-title="{{ task.title }}">Delete</button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="g-foot">{{ done_count }} of {{ tasks|length }} task{{ tasks|length|pluralize }} complete</div>
+      {% else %}
+        <p class="empty">No tasks yet. Use &ldquo;Add task&rdquo; to create the first one.</p>
+      {% endif %}
+    </section>
+
+    <section class="g-card g-sec">
+      <div class="g-sec-head">
+        <div>
+          <h2>Contributors <span class="count">{{ contributors|length }}</span></h2>
+          <p>People who can see and work on this project.</p>
+        </div>
+      </div>
+
+      <div class="people">
+        <div class="person">
+          <div class="avatar">{% firstof project.owner.first_name|first project.owner.username|first %}</div>
+          <div class="who">
+            <b>{% if project.owner == user %}You{% else %}{% firstof project.owner.first_name project.owner.username %}{% endif %}</b>
+            <span>{{ project.owner.email|default:project.owner.username }}</span>
+          </div>
+          <span class="pill">Owner</span>
+        </div>
+
+        {% for member in contributors %}
+          <div class="person">
+            <div class="avatar">{% firstof member.first_name|first member.username|first %}</div>
+            <div class="who">
+              <b>{% firstof member.first_name member.username %}{% if member == user %} (you){% endif %}</b>
+              <span>{{ member.email|default:member.username }}</span>
+            </div>
+            <button type="button" class="mini danger"
+                    data-remove-contributor="{{ member.pk }}"
+                    data-name="{% firstof member.first_name member.username %}">Remove</button>
+          </div>
+        {% empty %}
+          <p class="empty" style="padding: 0 6px;">No contributors yet. Add people by email, or pick a group when creating a project.</p>
+        {% endfor %}
+      </div>
+
+      <div class="side-actions">
+        <button type="button" class="sec-btn" data-open="contrib-dialog">Add contributors</button>
+        {% if project.group %}
+          <button type="button" class="sec-btn ghost" data-resync>Re-sync from group</button>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <!-- ---------- Dialogs: reuse the .gp-modal system from home/base.html ---------- -->
+
+  <dialog class="gp-modal" id="task-dialog" aria-labelledby="task-dialog-title">
+    <form id="task-form" method="post" action="{% url 'create_task' project.id %}" novalidate>
+      {% csrf_token %}
+      <div class="gp-modal-head">
+        <div>
+          <h2 id="task-dialog-title">Add task</h2>
+          <p>Describe the work and who is doing it.</p>
+        </div>
+        <button type="button" class="gp-modal-x" data-close aria-label="Close">&times;</button>
+      </div>
+
+      <p class="gp-err" data-err="__all__"></p>
+
+      {% for field in task_form %}
+        <div class="f">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {% if field.name == "assignees" %}
+            <div class="check-list">{{ field }}</div>
+          {% else %}
+            {{ field }}
+          {% endif %}
+          <p class="gp-err" data-err="{{ field.name }}"></p>
+        </div>
+      {% endfor %}
+
+      <div class="gp-modal-actions">
+        <button type="button" class="gp-btn-cancel" data-close>Cancel</button>
+        <button type="submit" class="gp-btn-create">Save task</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="gp-modal" id="project-dialog" aria-labelledby="project-dialog-title">
+    <form id="project-form" method="post" action="{% url 'edit_project' project.id %}" novalidate>
+      {% csrf_token %}
+      <div class="gp-modal-head">
+        <div>
+          <h2 id="project-dialog-title">Edit project</h2>
+          <p>Update the details for {{ project.title }}.</p>
+        </div>
+        <button type="button" class="gp-modal-x" data-close aria-label="Close">&times;</button>
+      </div>
+
+      <p class="gp-err" data-err="__all__"></p>
+
+      {% for field in project_form %}
+        <div class="f">
+          {% if field.name == "completed" %}
+            <div class="check-inline">{{ field }}<label for="{{ field.id_for_label }}" style="margin:0;">{{ field.label }}</label></div>
+          {% else %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+          {% endif %}
+          <p class="gp-err" data-err="{{ field.name }}"></p>
+        </div>
+      {% endfor %}
+
+      <div class="gp-modal-actions">
+        <button type="button" class="gp-btn-cancel" data-close>Cancel</button>
+        <button type="submit" class="gp-btn-create">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="gp-modal" id="contrib-dialog" aria-labelledby="contrib-dialog-title">
+    <form id="contrib-form" method="post" action="{% url 'add_contributors' project.id %}" novalidate>
+      {% csrf_token %}
+      <div class="gp-modal-head">
+        <div>
+          <h2 id="contrib-dialog-title">Add contributors</h2>
+          <p>They get access to this project and can be assigned tasks.</p>
+        </div>
+        <button type="button" class="gp-modal-x" data-close aria-label="Close">&times;</button>
+      </div>
+
+      <p class="gp-err" data-err="__all__"></p>
+
+      <label for="contrib-emails">Email addresses</label>
+      <input id="contrib-emails" name="contributor_emails" type="text" placeholder="name@example.com, another@example.com">
+      <p class="gp-modal-hint">Separate several addresses with commas. They must already have an account.</p>
+      <p class="gp-err" data-err="contributor_emails"></p>
+
+      <div class="gp-modal-actions">
+        <button type="button" class="gp-btn-cancel" data-close>Cancel</button>
+        <button type="submit" class="gp-btn-create">Add people</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="gp-modal" id="confirm-dialog" aria-labelledby="confirm-dialog-title">
+    <form id="confirm-form" method="post" action="" novalidate>
+      {% csrf_token %}
+      <div class="gp-modal-head">
+        <div>
+          <h2 id="confirm-dialog-title">Are you sure?</h2>
+          <p id="confirm-text">This cannot be undone.</p>
+        </div>
+        <button type="button" class="gp-modal-x" data-close aria-label="Close">&times;</button>
+      </div>
+
+      <p class="gp-err" data-err="__all__"></p>
+
+      <div class="gp-modal-actions">
+        <button type="button" class="gp-btn-cancel" data-close>Cancel</button>
+        <button type="submit" class="gp-btn-create" id="confirm-ok">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="gp-toast" id="proj-toast" hidden></div>
+
+  <script>
+    (function () {
+      var toast = document.getElementById("proj-toast");
+      var csrf = document.querySelector("#task-form [name=csrfmiddlewaretoken]").value;
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.hidden = false;
+        setTimeout(function () { toast.hidden = true; }, 3000);
+      }
+
+      function clearErrors(form) {
+        form.querySelectorAll("[data-err]").forEach(function (p) { p.textContent = ""; });
+      }
+
+      function showErrors(form, errors) {
+        Object.keys(errors || {}).forEach(function (field) {
+          var p = form.querySelector('[data-err="' + field + '"]');
+          if (!p) p = form.querySelector('[data-err="__all__"]');
+          if (p) p.textContent = errors[field].join(" ");
+        });
+      }
+
+      // One wiring routine for every dialog: submit over fetch, show field
+      // errors in place, reload on success so the page re-renders server-side.
+      function wireModal(dialogId, onSuccess) {
+        var dlg = document.getElementById(dialogId);
+        var form = dlg.querySelector("form");
+        var submit = form.querySelector(".gp-btn-create");
+
+        dlg.querySelectorAll("[data-close]").forEach(function (btn) {
+          btn.addEventListener("click", function () { dlg.close(); });
+        });
+        dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+        dlg.addEventListener("close", function () { clearErrors(form); });
+
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          clearErrors(form);
+          submit.disabled = true;
+          fetch(form.action, { method: "POST", body: new FormData(form) })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (res) {
+              if (res.ok) {
+                dlg.close();
+                onSuccess(res.data);
+              } else {
+                showErrors(form, res.data.errors);
+              }
+            })
+            .catch(function () {
+              form.querySelector('[data-err="__all__"]').textContent = "Something went wrong. Try again.";
+            })
+            .finally(function () { submit.disabled = false; });
+        });
+        return { dialog: dlg, form: form };
+      }
+
+      // Fire-and-forget POSTs that have no dialog of their own.
+      function post(url, body) {
+        var data = new FormData();
+        data.append("csrfmiddlewaretoken", csrf);
+        Object.keys(body || {}).forEach(function (k) { data.append(k, body[k]); });
+        return fetch(url, { method: "POST", body: data })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
+      }
+
+      wireModal("task-dialog", function () { location.reload(); });
+      wireModal("project-dialog", function () { location.reload(); });
+      wireModal("contrib-dialog", function (d) {
+        showToast(d.added + " contributor" + (d.added === 1 ? "" : "s") + " added");
+        setTimeout(function () { location.reload(); }, 600);
+      });
+      wireModal("confirm-dialog", function () { location.reload(); });
+
+      // ----- Task dialog doubles as add and edit -----
+      var taskDlg = document.getElementById("task-dialog");
+      var taskForm = document.getElementById("task-form");
+      var taskAddAction = taskForm.action;
+
+      function setTaskFields(values) {
+        var t = taskForm.querySelector("#id_title");
+        var d = taskForm.querySelector("#id_description");
+        var due = taskForm.querySelector("#id_due_date");
+        if (t) t.value = values.title || "";
+        if (d) d.value = values.desc || "";
+        if (due) due.value = values.due || "";
+        var picked = (values.assignees || "").split(",").filter(Boolean);
+        taskForm.querySelectorAll('[name="assignees"]').forEach(function (cb) {
+          cb.checked = picked.indexOf(cb.value) !== -1;
+        });
+      }
+
+      document.querySelectorAll('[data-open="task-dialog"]').forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var editUrl = btn.getAttribute("data-task-edit");
+          if (editUrl) {
+            taskForm.action = editUrl;
+            document.getElementById("task-dialog-title").textContent = "Edit task";
+            setTaskFields({
+              title: btn.getAttribute("data-title"),
+              desc: btn.getAttribute("data-desc"),
+              due: btn.getAttribute("data-due"),
+              assignees: btn.getAttribute("data-assignees")
+            });
+          } else {
+            taskForm.action = taskAddAction;
+            document.getElementById("task-dialog-title").textContent = "Add task";
+            setTaskFields({});
+          }
+          taskDlg.showModal();
+          var first = taskForm.querySelector("#id_title");
+          if (first) first.focus();
+        });
+      });
+
+      // ----- Plain openers for the other dialogs -----
+      document.querySelectorAll("[data-open]").forEach(function (btn) {
+        var id = btn.getAttribute("data-open");
+        if (id === "task-dialog") return;
+        btn.addEventListener("click", function () {
+          document.getElementById(id).showModal();
+        });
+      });
+
+      // ----- Completion toggle -----
+      document.querySelectorAll("[data-toggle-task]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          post(btn.getAttribute("data-toggle-task"))
+            .then(function (res) { if (res.ok) location.reload(); else btn.disabled = false; })
+            .catch(function () { btn.disabled = false; });
+        });
+      });
+
+      // ----- Delete task, via the shared confirm dialog -----
+      var confirmDlg = document.getElementById("confirm-dialog");
+      var confirmForm = document.getElementById("confirm-form");
+      document.querySelectorAll("[data-delete-task]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          confirmForm.action = btn.getAttribute("data-delete-task");
+          document.getElementById("confirm-dialog-title").textContent = "Delete task";
+          document.getElementById("confirm-text").textContent =
+            'Delete "' + btn.getAttribute("data-task-title") + '"? This cannot be undone.';
+          document.getElementById("confirm-ok").textContent = "Delete task";
+          confirmDlg.showModal();
+        });
+      });
+
+      // ----- Remove contributor -----
+      document.querySelectorAll("[data-remove-contributor]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          post("{% url 'remove_contributor' project.id %}", { user_id: btn.getAttribute("data-remove-contributor") })
+            .then(function (res) { if (res.ok) location.reload(); else btn.disabled = false; })
+            .catch(function () { btn.disabled = false; });
+        });
+      });
+
+      // ----- Re-sync contributors from the group -----
+      var resync = document.querySelector("[data-resync]");
+      if (resync) {
+        resync.addEventListener("click", function () {
+          resync.disabled = true;
+          post("{% url 'resync_group_members' project.id %}")
+            .then(function (res) {
+              if (res.ok) {
+                showToast(res.data.added ? res.data.added + " member(s) added" : "Already up to date");
+                setTimeout(function () { location.reload(); }, 600);
+              } else {
+                resync.disabled = false;
+              }
+            })
+            .catch(function () { resync.disabled = false; });
+        });
+      }
+    })();
+  </script>
+{% endblock content %}

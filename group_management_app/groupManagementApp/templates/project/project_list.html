@@ -4,14 +4,118 @@
 <title>Gproj - Projects</title>
 {% endblock %}
 
+{% block extra_head %}
+<style>
+  .page-head { display: flex; align-items: flex-end; gap: 20px; margin: 0 0 22px; }
+  .page-head div { flex: 1; min-width: 0; }
+  .page-head h1 { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.02em; }
+  .page-head p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+  .new-btn {
+    flex: none; padding: 11px 18px; border: 0; border-radius: 8px;
+    background: var(--green); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none;
+  }
+  .new-btn:hover { background: #335a47; }
+
+  .p-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+  .p-card {
+    display: flex; flex-direction: column; padding: 24px 24px 20px;
+    background: #fff; border-radius: 20px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+    color: var(--ink); text-decoration: none;
+  }
+  .p-card:hover { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.10); }
+  .p-top { display: flex; align-items: flex-start; gap: 14px; }
+  .p-folder {
+    flex: none; display: flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border-radius: 11px; background: #e3ede6; color: var(--green);
+  }
+  .p-card h2 { margin: 0; font-size: 19px; font-weight: 600; }
+  .p-card .desc { margin: 4px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .p-meta { margin: 16px 0 0; font-size: 13px; color: var(--muted); }
+  .p-meta b { color: var(--ink); font-weight: 600; }
+  .p-group { color: var(--green); font-weight: 600; }
+
+  .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eceeed; color: #4b5563; }
+  .pill.done { background: #e3ede6; color: var(--green); }
+  .pill.late { background: #fbe4e1; color: #a62e23; }
+
+  .p-prog { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+  progress.p-bar {
+    display: block; width: 100%; height: 6px; margin-top: 8px; border: 0;
+    border-radius: 999px; background: #e5e9e6; overflow: hidden;
+    -webkit-appearance: none; appearance: none;
+  }
+  progress.p-bar::-webkit-progress-bar { background: #e5e9e6; border-radius: 999px; }
+  progress.p-bar::-webkit-progress-value { background: var(--green); border-radius: 999px; }
+  progress.p-bar::-moz-progress-bar { background: var(--green); border-radius: 999px; }
+
+  .p-foot { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  .empty-card {
+    padding: 44px 32px; background: #fff; border-radius: 20px; text-align: center;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  }
+  .empty-card p { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+
+  @media (max-width: 640px) {
+    .page-head { flex-wrap: wrap; }
+    .page-head h1 { font-size: 32px; }
+  }
+</style>
+{% endblock extra_head %}
+
 {% block content %}
-<h1>My Projects</h1>
-<ul>
-  <a href="{% url 'add_project' %}" class="btn btn-primary mb-3">New project</a>
-  {% for project in projects %}
-    <li><a href="{% url 'project_view' project.pk %}">{{ project.title }}</a></li>
-  {% empty %}
-    <li>No projects yet.</li>
-  {% endfor %}
-</ul>
-{% endblock %}
+  <div class="page-head">
+    <div>
+      <h1>My Projects</h1>
+      <p>Everything you own, contribute to, or share through a group.</p>
+    </div>
+    <a href="{% url 'add_project' %}" class="new-btn">New project</a>
+  </div>
+
+  {% if projects %}
+    <div class="p-grid">
+      {% for project in projects %}
+        <a class="p-card" href="{% url 'project_view' project.pk %}">
+          <div class="p-top">
+            <div class="p-folder" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+            </div>
+            <div>
+              <h2>{{ project.title }}</h2>
+              {% if project.description %}<p class="desc">{{ project.description }}</p>{% endif %}
+            </div>
+          </div>
+
+          <p class="p-meta">
+            Due <b>{{ project.due_date|date:"M j, Y" }}</b>
+            &middot; Owner
+            <b>{% if project.owner == user %}You{% else %}{% firstof project.owner.first_name project.owner.username %}{% endif %}</b>
+          </p>
+          <p class="p-meta">
+            {{ project.contributor_count }} contributor{{ project.contributor_count|pluralize }}
+            {% if project.group %}&middot; <span class="p-group">{{ project.group.name }}</span>{% endif %}
+          </p>
+
+          <div class="p-prog">
+            {{ project.done_tasks }} of {{ project.total_tasks }} task{{ project.total_tasks|pluralize }} complete
+            <progress class="p-bar" value="{{ project.done_tasks }}" max="{{ project.total_tasks|default:1 }}"></progress>
+          </div>
+
+          <div class="p-foot">
+            {% if project.completed %}
+              <span class="pill done">Completed</span>
+            {% elif project.due_date < now %}
+              <span class="pill late">Overdue</span>
+            {% else %}
+              <span class="pill">In progress</span>
+            {% endif %}
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-card">
+      <p>No projects yet. Create one to start tracking tasks with your group.</p>
+      <a href="{% url 'add_project' %}" class="new-btn">New project</a>
+    </div>
+  {% endif %}
+{% endblock content %}

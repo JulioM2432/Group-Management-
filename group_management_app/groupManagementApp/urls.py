@@ -15,6 +15,15 @@ urlpatterns = [
     path('projects/add_project', views.add_project, name='add_project'),
     path('projects/<int:project_id>', views.project_view, name='project_view'),
     path('projects/<int:project_id>/add_task', views.add_task, name='add_task'),
+    # JSON endpoints behind the project-page popups
+    path('projects/<int:project_id>/edit/', views.edit_project, name='edit_project'),
+    path('projects/<int:project_id>/contributors/add/', views.add_contributors, name='add_contributors'),
+    path('projects/<int:project_id>/contributors/remove/', views.remove_contributor, name='remove_contributor'),
+    path('projects/<int:project_id>/contributors/resync/', views.resync_group_members, name='resync_group_members'),
+    path('projects/<int:project_id>/tasks/create/', views.create_task, name='create_task'),
+    path('tasks/<int:task_id>/edit/', views.edit_task, name='edit_task'),
+    path('tasks/<int:task_id>/toggle/', views.toggle_task, name='toggle_task'),
+    path('tasks/<int:task_id>/delete/', views.delete_task, name='delete_task'),
     #account reset password
     path("password_reset/", auth_views.PasswordResetView.as_view(form_class=StyledPasswordResetForm), name="password_reset"),
     path("password_reset/done/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),
