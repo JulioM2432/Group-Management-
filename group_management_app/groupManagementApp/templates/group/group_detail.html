@@ -1,0 +1,138 @@
+{% extends 'home/base.html' %}
+
+{% block tab_title %}<title>Gproj - {{ group.name }}</title>{% endblock %}
+
+{% block extra_head %}
+<style>
+  .crumbs { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+  .crumbs a { color: var(--muted); text-decoration: none; }
+  .crumbs a:hover { text-decoration: underline; }
+  .crumbs strong { color: var(--ink); font-weight: 600; }
+  .crumbs span { margin: 0 8px; }
+
+  .g-card { background: #fff; border-radius: 20px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06); }
+
+  .g-head { display: flex; align-items: center; gap: 22px; padding: 28px 32px; margin-bottom: 22px; }
+  .g-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 66px; height: 66px; border-radius: 16px; background: #e3ede6; color: var(--green); }
+  .g-title { flex: 1; min-width: 0; }
+  .g-title h1 { margin: 0; font-size: 36px; font-weight: 700; letter-spacing: -0.02em; }
+  .g-title p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+  .g-stats { display: flex; }
+  .g-stat { padding: 0 28px; text-align: center; }
+  .g-stat + .g-stat { border-left: 1px solid #dfe4e0; }
+  .g-stat b { display: block; font-size: 30px; font-weight: 600; color: var(--green); line-height: 1.1; }
+  .g-stat span { font-size: 13px; }
+
+  .g-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  .g-sec { padding: 24px 0 0; overflow: hidden; }
+  .g-sec-head { padding: 0 26px 16px; }
+  .g-sec-head h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; }
+  .g-sec-head p { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+  .count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: #e3ede6; color: var(--green); font-size: 12px; font-weight: 600; }
+
+  table.g-table { width: 100%; border-collapse: collapse; }
+  .g-table th { padding: 12px 26px; background: #f2f5f2; text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .g-table td { padding: 20px 26px; border-top: 1px solid #e8ece9; font-size: 14px; color: var(--muted); }
+  .g-table td:first-child { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .g-table td:first-child a { color: inherit; text-decoration: none; }
+  .g-table td:first-child a:hover { text-decoration: underline; }
+  .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eceeed; color: #4b5563; }
+  .pill.done { background: #e3ede6; color: var(--green); }
+  .pill.late { background: #fbe4e1; color: #a62e23; }
+  .g-foot { padding: 16px 26px; border-top: 1px solid #e8ece9; font-size: 13px; color: var(--muted); }
+
+  .g-projects { padding: 0 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+  .g-proj { display: block; padding: 16px; background: #f7f9f7; border: 1px solid #e3e8e4; border-radius: 14px; color: var(--ink); text-decoration: none; }
+  .g-proj:hover { border-color: #c9d3cc; }
+  .g-proj-top { display: flex; gap: 14px; align-items: flex-start; }
+  .g-folder { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: #e3ede6; color: var(--green); }
+  .g-proj h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .g-proj p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+  .g-prog { margin: 12px 0 0; font-size: 13px; }
+  progress.g-bar { display: block; width: 100%; height: 6px; margin-top: 8px; border: 0; border-radius: 999px; background: #e5e9e6; overflow: hidden; -webkit-appearance: none; appearance: none; }
+  progress.g-bar::-webkit-progress-bar { background: #e5e9e6; border-radius: 999px; }
+  progress.g-bar::-webkit-progress-value { background: var(--green); border-radius: 999px; }
+  progress.g-bar::-moz-progress-bar { background: var(--green); border-radius: 999px; }
+  .empty { padding: 20px 26px; margin: 0; color: var(--muted); font-size: 15px; }
+
+  @media (max-width: 1000px) {
+    .g-grid { grid-template-columns: minmax(0, 1fr); }
+    .g-head { flex-wrap: wrap; }
+  }
+</style>
+{% endblock extra_head %}
+
+{% block content %}
+  <div class="crumbs"><a href="{% url 'home' %}">Groups</a><span>&rsaquo;</span><strong>{{ group.name }}</strong></div>
+
+  <section class="g-card g-head">
+    <div class="g-icon" aria-hidden="true">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8l4 4-4 4-4-4z"/></svg>
+    </div>
+    <div class="g-title">
+      <h1>{{ group.name }}</h1>
+      {% if group.description %}<p>{{ group.description }}</p>{% endif %}
+    </div>
+    <div class="g-stats">
+      <div class="g-stat"><b>{{ open_tasks }}</b><span>Open tasks</span></div>
+      <div class="g-stat"><b>{{ projects|length }}</b><span>Project{{ projects|length|pluralize }}</span></div>
+    </div>
+  </section>
+
+  <div class="g-grid">
+    <section class="g-card g-sec">
+      <div class="g-sec-head">
+        <h2>Assigned tasks <span class="count">{{ tasks|length }}</span></h2>
+        <p>Work assigned to this group across its projects.</p>
+      </div>
+      {% if tasks %}
+        <table class="g-table">
+          <thead><tr><th>Task</th><th>Project</th><th>Due</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for task in tasks %}
+              <tr>
+                <td><a href="{% url 'project_view' task.project_id %}">{{ task.title }}</a></td>
+                <td>{{ task.project.title }}</td>
+                <td>{{ task.due_date|date:"M j" }}</td>
+                <td>
+                  {% if task.completed %}<span class="pill done">Done</span>
+                  {% elif task.due_date < now %}<span class="pill late">Overdue</span>
+                  {% else %}<span class="pill">To do</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="g-foot">{{ done_count }} of {{ tasks|length }} task{{ tasks|length|pluralize }} complete</div>
+      {% else %}
+        <p class="empty">No tasks yet. Add a project to this group, then add tasks to it.</p>
+      {% endif %}
+    </section>
+
+    <section class="g-card g-sec">
+      <div class="g-sec-head">
+        <h2>Assigned projects <span class="count">{{ projects|length }}</span></h2>
+        <p>Projects this group is responsible for.</p>
+      </div>
+      <div class="g-projects">
+        {% for p in projects %}
+          <a class="g-proj" href="{% url 'project_view' p.id %}">
+            <div class="g-proj-top">
+              <div class="g-folder" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+              </div>
+              <div>
+                <h3>{{ p.title }}</h3>
+                {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+              </div>
+            </div>
+            <div class="g-prog">{{ p.done_tasks }} of {{ p.total_tasks }} task{{ p.total_tasks|pluralize }} complete</div>
+            <progress class="g-bar" value="{{ p.done_tasks }}" max="{{ p.total_tasks|default:1 }}"></progress>
+          </a>
+        {% empty %}
+          <p class="empty" style="padding: 0 6px;">No projects yet. Pick this group when you create a project.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+{% endblock content %}
