@@ -56,6 +56,26 @@ class CustomUserCreationForm(UserCreationForm):
             user.save()
         return user
 
+def resolve_emails(raw):
+    """Turn a comma/space/semicolon separated string of addresses into users.
+
+    Raises ValidationError naming every address with no matching account, so the
+    caller can surface it under the field. Shared by every form that invites
+    people by email.
+    """
+    emails = sorted({e.lower() for e in re.split(r"[,\s;]+", raw or "") if e})
+    users, missing = [], []
+    for email in emails:
+        user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+        if user:
+            users.append(user)
+        else:
+            missing.append(email)
+    if missing:
+        raise forms.ValidationError("No account found for: " + ", ".join(missing))
+    return users
+
+
 class GroupForm(forms.ModelForm):
     invite_emails = forms.CharField(required=False)
 
@@ -64,18 +84,7 @@ class GroupForm(forms.ModelForm):
         fields = ["name", "description"]
 
     def clean_invite_emails(self):
-        raw = self.cleaned_data.get("invite_emails", "")
-        emails = sorted({e.lower() for e in re.split(r"[,\s;]+", raw) if e})
-        users, missing = [], []
-        for email in emails:
-            user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
-            if user:
-                users.append(user)
-            else:
-                missing.append(email)
-        if missing:
-            raise forms.ValidationError("No account found for: " + ", ".join(missing))
-        return users
+        return resolve_emails(self.cleaned_data.get("invite_emails", ""))
 
     def create(self, owner):
         group = super().save(commit=False)
@@ -112,6 +121,27 @@ class ProjectForm(forms.ModelForm):
             self.fields["group"].queryset = Group.objects.filter(
                 Q(owner=user) | Q(members=user)
             ).distinct()
+
+class ProjectEditForm(ProjectForm):
+    """ProjectForm plus `completed`, for editing an existing project.
+
+    Kept separate so the create form keeps letting `completed` default to False.
+    """
+
+    class Meta(ProjectForm.Meta):
+        fields = ProjectForm.Meta.fields + ["completed"]
+        widgets = {
+            **ProjectForm.Meta.widgets,
+            "completed": forms.CheckboxInput(),
+        }
+
+
+class ProjectContributorsForm(forms.Form):
+    contributor_emails = forms.CharField()
+
+    def clean_contributor_emails(self):
+        return resolve_emails(self.cleaned_data.get("contributor_emails", ""))
+
 
 class TaskForm(forms.ModelForm):
     class Meta:

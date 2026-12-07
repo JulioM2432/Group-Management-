@@ -3,7 +3,14 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Prefetch, Q, Count
 from django.contrib.auth import login
 
-from .forms import ProjectForm, TaskForm, GroupForm, InviteMembersForm
+from .forms import (
+    ProjectForm,
+    ProjectEditForm,
+    ProjectContributorsForm,
+    TaskForm,
+    GroupForm,
+    InviteMembersForm,
+)
 from .models import Project, Task, Profile, Group
 from .forms import CustomUserCreationForm
 from django.utils import timezone
@@ -158,24 +165,164 @@ def add_project(request):
         project = form.save(commit=False)
         project.owner = request.user
         project.save()
+        # A group acts as a template: its members seed the contributor list once,
+        # then the project's contributors are edited independently of the group.
+        if project.group_id:
+            project.contributors.add(
+                *project.group.members.exclude(pk=request.user.pk)
+            )
         return redirect("project_view", project_id=project.pk)
     return render(request, "project/add_project.html", {"form": form})
 
 
 @login_required
 def projects(request):
-    return render(request, "project/project_list.html",
-                  {"projects": user_projects(request.user)})
+    projects = (
+        user_projects(request.user)
+        .select_related("owner", "group")
+        .annotate(
+            total_tasks=Count("tasks", distinct=True),
+            done_tasks=Count("tasks", filter=Q(tasks__completed=True), distinct=True),
+            contributor_count=Count("contributors", distinct=True),
+        )
+        .order_by("completed", "due_date")
+    )
+    return render(request, "project/project_list.html", {
+        "projects": projects,
+        "now": timezone.now(),
+    })
 
 
 @login_required
 def project_view(request, project_id):
-    project = get_object_or_404(user_projects(request.user), pk=project_id)
+    project = get_object_or_404(
+        user_projects(request.user).select_related("owner", "group"),
+        pk=project_id,
+    )
+    tasks = project.tasks.prefetch_related("assignees").order_by("due_date")
+
     return render(request, "project/view_project.html", {
         "project": project,
-        "tasks": project.tasks.all(),
+        "tasks": tasks,
         "contributors": project.contributors.all(),
+        "open_tasks": tasks.filter(completed=False).count(),
+        "done_count": tasks.filter(completed=True).count(),
+        "now": timezone.now(),
+        # Rendered inside the add/edit dialogs so the widgets (and the
+        # project-scoped assignee list) come from the forms, not hand-written markup.
+        "task_form": TaskForm(project=project),
+        "project_form": ProjectEditForm(instance=project, user=request.user),
     })
+
+
+def _project_for(user, project_id):
+    """Resolve a project through user_projects() so non-members get a 404."""
+    return get_object_or_404(user_projects(user), pk=project_id)
+
+
+def _task_for(user, task_id):
+    """Resolve a task through its project's access scope."""
+    return get_object_or_404(
+        Task.objects.filter(project__in=user_projects(user)).select_related("project"),
+        pk=task_id,
+    )
+
+
+def _form_errors(form, status=400):
+    return JsonResponse(
+        {"ok": False, "errors": {f: list(e) for f, e in form.errors.items()}},
+        status=status,
+    )
+
+
+@login_required
+@require_POST
+def edit_project(request, project_id):
+    project = _project_for(request.user, project_id)
+    form = ProjectEditForm(request.POST, instance=project, user=request.user)
+    if form.is_valid():
+        form.save()
+        return JsonResponse({"ok": True})
+    return _form_errors(form)
+
+
+@login_required
+@require_POST
+def add_contributors(request, project_id):
+    project = _project_for(request.user, project_id)
+    form = ProjectContributorsForm(request.POST)
+    if form.is_valid():
+        users = form.cleaned_data["contributor_emails"]
+        project.contributors.add(*users)
+        return JsonResponse({"ok": True, "added": len(users)})
+    return _form_errors(form)
+
+
+@login_required
+@require_POST
+def remove_contributor(request, project_id):
+    project = _project_for(request.user, project_id)
+    user = get_object_or_404(project.contributors, pk=request.POST.get("user_id"))
+    project.contributors.remove(user)
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
+def resync_group_members(request, project_id):
+    project = _project_for(request.user, project_id)
+    if not project.group_id:
+        return JsonResponse(
+            {"ok": False, "errors": {"__all__": ["This project has no group."]}},
+            status=400,
+        )
+    before = set(project.contributors.values_list("pk", flat=True))
+    members = project.group.members.exclude(pk=project.owner_id)
+    project.contributors.add(*members)
+    added = len(set(members.values_list("pk", flat=True)) - before)
+    return JsonResponse({"ok": True, "added": added})
+
+
+@login_required
+@require_POST
+def create_task(request, project_id):
+    project = _project_for(request.user, project_id)
+    form = TaskForm(request.POST, project=project)
+    if form.is_valid():
+        task = form.save(commit=False)
+        task.project = project
+        task.save()
+        form.save_m2m()  # Saves assignees (ManyToManyField)
+        return JsonResponse({"ok": True, "id": task.pk})
+    return _form_errors(form)
+
+
+@login_required
+@require_POST
+def edit_task(request, task_id):
+    task = _task_for(request.user, task_id)
+    form = TaskForm(request.POST, instance=task, project=task.project)
+    if form.is_valid():
+        form.save()
+        return JsonResponse({"ok": True})
+    return _form_errors(form)
+
+
+@login_required
+@require_POST
+def toggle_task(request, task_id):
+    task = _task_for(request.user, task_id)
+    task.completed = not task.completed
+    task.save(update_fields=["completed"])
+    return JsonResponse({"ok": True, "completed": task.completed})
+
+
+@login_required
+@require_POST
+def delete_task(request, task_id):
+    task = _task_for(request.user, task_id)
+    task.delete()
+    return JsonResponse({"ok": True})
 
 @login_required
 def add_task(request, project_id):
