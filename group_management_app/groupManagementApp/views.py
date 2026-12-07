@@ -4,7 +4,7 @@ from django.db.models import Prefetch, Q
 from django.contrib.auth import login
 
 from .forms import ProjectForm, TaskForm, GroupForm
-from .models import Project, Task, Profile
+from .models import Project, Task, Profile, Group
 from .forms import CustomUserCreationForm
 from django.utils import timezone
 import calendar as py_calendar
@@ -92,8 +92,16 @@ def home(request):
     previous_month = (selected_month - timedelta(days=1)).replace(day=1)
     next_month = (selected_month + timedelta(days=32)).replace(day=1)
 
+    user_groups = (
+        Group.objects.filter(Q(owner=request.user) | Q(members=request.user))
+        .select_related("owner")
+        .prefetch_related("members")
+        .distinct()
+        .order_by("name")
+    )
 
     return render(request, "home/home.html", {
+        "user_groups": user_groups,
         "closest_projects": closest_projects,
         "closest_tasks": closest_tasks,
         "assigned_tasks": assigned_tasks,
