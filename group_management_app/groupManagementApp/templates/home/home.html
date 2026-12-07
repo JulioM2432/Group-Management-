@@ -59,11 +59,14 @@
   .task-row:nth-child(5n+4) { --accent: #d4b44a; }
   .task-row:nth-child(5n+5) { --accent: #6bb5dc; }
 
-  /* Project cards */
-  .proj { flex: none; padding: 18px 20px; background: #f5f7f5; border-radius: 16px; }
+  /* Project cards - the whole card is the link, like .g-proj on the group page */
+  .proj {
+    display: block; flex: none; padding: 18px 20px; background: #f5f7f5;
+    border-radius: 16px; color: var(--ink); text-decoration: none;
+  }
+  .proj:hover { background: #eef2ee; }
+  .proj:hover h3 { text-decoration: underline; }
   .proj h3 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
-  .proj h3 a { color: var(--ink); text-decoration: none; }
-  .proj h3 a:hover { text-decoration: underline; }
   .proj .meta { margin: 0 0 2px; font-size: 13px; font-weight: 500; }
   .proj .tk { margin-top: 12px; }
   .proj .tk h4 { margin: 0 0 4px; padding-bottom: 3px; border-bottom: 2px solid var(--ink); font-size: 13px; font-weight: 600; }
@@ -72,11 +75,14 @@
   .proj .tk li span:last-child { white-space: nowrap; }
   .dots { margin: 4px 0 0; text-align: center; font-size: 20px; letter-spacing: 5px; line-height: 1; }
 
-  /* Group cards */
-  .group { flex: none; padding: 16px 18px; background: #f5f7f5; border: 1px solid #e3e8e4; border-radius: 14px; }
+  /* Group cards - whole card is the link */
+  .group {
+    display: block; flex: none; padding: 16px 18px; background: #f5f7f5;
+    border: 1px solid #e3e8e4; border-radius: 14px; color: var(--ink); text-decoration: none;
+  }
+  .group:hover { border-color: #c9d3cc; background: #eef2ee; }
+  .group:hover h3 { text-decoration: underline; }
   .group h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
-  .group h3 a { color: var(--ink); text-decoration: none; }
-  .group h3 a:hover { text-decoration: underline; }
   .group .desc { margin: 0 0 10px; font-size: 13px; color: var(--muted); line-height: 1.45; }
   .group .stats { margin: 0; font-size: 12px; font-weight: 600; color: var(--green); }
 
@@ -258,8 +264,8 @@
       </div>
       <div class="panel-list">
         {% for project in closest_projects %}
-          <article class="proj">
-            <h3><a href="{% url 'project_view' project.id %}">{{ project.title }}</a></h3>
+          <a class="proj" href="{% url 'project_view' project.id %}">
+            <h3>{{ project.title }}</h3>
             <p class="meta">Owner - {% firstof project.owner.first_name project.owner.username %}</p>
             <p class="meta">
               Contributors -
@@ -277,7 +283,7 @@
               </ul>
               {% if project.tasks.count > 5 %}<p class="dots">&bull;&bull;&bull;</p>{% endif %}
             </div>
-          </article>
+          </a>
         {% empty %}
           <p class="empty">No projects yet.</p>
         {% endfor %}
@@ -294,14 +300,14 @@
       </div>
       <div class="panel-list">
         {% for group in user_groups %}
-          <article class="group">
-            <h3><a href="{% url 'group_detail' group.id %}">{{ group.name }}</a></h3>
+          <a class="group" href="{% url 'group_detail' group.id %}">
+            <h3>{{ group.name }}</h3>
             {% if group.description %}<p class="desc">{{ group.description }}</p>{% endif %}
             <p class="stats">
               {{ group.members.all|length }} member{{ group.members.all|length|pluralize }}
               &middot; Owner - {% if group.owner == user %}You{% else %}{% firstof group.owner.first_name group.owner.username %}{% endif %}
             </p>
-          </article>
+          </a>
         {% empty %}
           <p class="empty">You're not in any groups yet.</p>
           <button type="button" class="panel-btn" data-open-group>Create group</button>
